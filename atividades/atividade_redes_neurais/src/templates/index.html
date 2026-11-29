@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estúdio de Redes Neurais — Perceptron, MLP &amp; CNN</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a3a6c'/%3E%3Cline x1='8' y1='10' x2='16' y2='16' stroke='%2393c5fd' stroke-width='2'/%3E%3Cline x1='8' y1='22' x2='16' y2='16' stroke='%2393c5fd' stroke-width='2'/%3E%3Cline x1='16' y1='16' x2='24' y2='10' stroke='%2393c5fd' stroke-width='2'/%3E%3Cline x1='16' y1='16' x2='24' y2='22' stroke='%2393c5fd' stroke-width='2'/%3E%3Ccircle cx='8' cy='10' r='2.8' fill='%23ffffff'/%3E%3Ccircle cx='8' cy='22' r='2.8' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%2360a5fa'/%3E%3Ccircle cx='24' cy='10' r='2.8' fill='%2334d399'/%3E%3Ccircle cx='24' cy='22' r='2.8' fill='%2334d399'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var tema = localStorage.getItem("nn_studio_theme");
+        if (tema === "dark" || tema === "light") {
+          document.documentElement.setAttribute("data-theme", tema);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+</head>
+{% set tem_resultado = resultado is not none %}
+{% set aba_inicial = 'resultados' if (tem_resultado and not erro) else 'configurar' %}
+<body>
+  <!-- ======================================================================
+       HEADER COMPACTO + BARRA FIXA DE ABAS PRINCIPAIS
+       ====================================================================== -->
+  <div class="top-chrome">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="5" cy="6" r="2.2"></circle>
+              <circle cx="5" cy="18" r="2.2"></circle>
+              <circle cx="12" cy="12" r="2.4"></circle>
+              <circle cx="19" cy="6" r="2.2"></circle>
+              <circle cx="19" cy="18" r="2.2"></circle>
+              <line x1="7" y1="7" x2="10" y2="10.5"></line>
+              <line x1="7" y1="17" x2="10" y2="13.5"></line>
+              <line x1="14" y1="10.5" x2="17" y2="7"></line>
+              <line x1="14" y1="13.5" x2="17" y2="17"></line>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1>Estúdio Interativo de Redes Neurais</h1>
+            <p>Perceptron, MLP &amp; CNN • Análise de pesos, bias e fronteiras de decisão</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <span class="header-pill" id="header-status-pill" title="Pré-processamento sem vazamento (RF5)">
+            <span class="dot"></span>
+            <span id="header-status-texto">{% if tem_resultado %}Modelo pronto{% else %}Pronto para treinar{% endif %}</span>
+          </span>
+          <button type="button" id="btn-tema" class="btn-theme" aria-label="Alternar tema claro e escuro">
+            <span id="tema-icone">🌙</span>
+            <span id="tema-rotulo">Escuro</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="primary-nav-wrap">
+      <nav class="primary-nav" role="tablist" aria-label="Navegação principal do estúdio">
+        <button type="button" class="primary-tab {% if aba_inicial == 'configurar' %}ativo{% endif %}" role="tab" aria-selected="{{ 'true' if aba_inicial == 'configurar' else 'false' }}" data-main-tab="configurar">
+          <span class="nav-ico" aria-hidden="true">⚙️</span>
+          <span>Configurar &amp; Treinar</span>
+        </button>
+        <button type="button" class="primary-tab {% if aba_inicial == 'resultados' %}ativo{% endif %} {% if not tem_resultado %}sem-dados{% endif %}" role="tab" aria-selected="{{ 'true' if aba_inicial == 'resultados' else 'false' }}" data-main-tab="resultados">
+          <span class="nav-ico" aria-hidden="true">📈</span>
+          <span>Resultados &amp; Métricas</span>
+          <span class="nav-ready-dot {% if not tem_resultado %}oculto{% endif %}" id="dot-resultados" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="primary-tab {% if not tem_resultado %}sem-dados{% endif %}" role="tab" aria-selected="false" data-main-tab="pesos">
+          <span class="nav-ico" aria-hidden="true">⚖️</span>
+          <span>Pesos &amp; Bias (RF9)</span>
+        </button>
+        <button type="button" class="primary-tab {% if not tem_resultado %}sem-dados{% endif %}" role="tab" aria-selected="false" data-main-tab="visualizacao">
+          <span class="nav-ico" aria-hidden="true">🎯</span>
+          <span id="tab-visual-label">
+            {% if tem_resultado and resultado.modelo == 'perceptron' %}Fronteira 2D (RF10)
+            {% elif tem_resultado and resultado.modelo == 'cnn' %}Filtros CNN (RF11)
+            {% elif tem_resultado and resultado.modelo == 'mlp' %}Camadas MLP
+            {% else %}Fronteira / Filtros{% endif %}
+          </span>
+        </button>
+        <button type="button" class="primary-tab" role="tab" aria-selected="false" data-main-tab="laboratorio">
+          <span class="nav-ico" aria-hidden="true">🧪</span>
+          <span>Laboratório &amp; Comparador</span>
+          <span class="tab-count" id="tab-hist-count">0</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       CONTEÚDO PRINCIPAL CENTRALIZADO (LARGURA AMPLA ~1280px)
+       ====================================================================== -->
+  <main class="studio-shell">
+    <!-- Faixa enxuta de contexto do experimento ativo (visível nas abas 2 a 5 quando há modelo) -->
+    <div id="context-bar" class="context-bar {% if not tem_resultado or aba_inicial == 'configurar' %}oculto{% endif %}" aria-label="Resumo do experimento ativo">
+      <div class="context-bar-info">
+        <span class="preset-tag {% if tem_resultado and resultado.modelo == 'mlp' %}tag-mlp{% elif tem_resultado and resultado.modelo == 'cnn' %}tag-cnn{% else %}tag-perc{% endif %}" id="ctx-modelo">
+          {% if tem_resultado %}{{ resultado.modelo_nome }}{% else %}—{% endif %}
+        </span>
+        <span class="ctx-item"><strong id="ctx-base">{% if dados %}{{ dados.nome }}{% else %}—{% endif %}</strong></span>
+        <span class="ctx-sep" aria-hidden="true">•</span>
+        <span class="ctx-item" id="ctx-ativacao">{% if tem_resultado %}{{ resultado.ativacao_nome }}{% else %}—{% endif %}</span>
+        <span class="ctx-sep" aria-hidden="true">•</span>
+        <span class="ctx-item">Treino <strong class="mono ctx-val-ok" id="ctx-acc-treino">{% if tem_resultado %}{{ "%.1f"|format(resultado.acuracia_treino * 100) }}%{% else %}—{% endif %}</strong></span>
+        <span class="ctx-sep" aria-hidden="true">•</span>
+        <span class="ctx-item">Teste <strong class="mono ctx-val-ok" id="ctx-acc-teste">{% if tem_resultado %}{{ "%.1f"|format(resultado.acuracia_teste * 100) }}%{% else %}—{% endif %}</strong></span>
+        <span class="ctx-sep" aria-hidden="true">•</span>
+        <span class="ctx-item mono" id="ctx-tempo">{% if tem_resultado %}{{ "%.2f"|format(resultado.tempo_treino_seg) }}s{% else %}—{% endif %}</span>
+      </div>
+      <button type="button" class="btn-sec btn-ctx-edit" id="btn-novo-ajustar">
+        ⚙️ Novo / Ajustar
+      </button>
+    </div>
+
+    <!-- Banner global de progresso de treinamento -->
+    <div id="progresso-treino" class="progresso-banner oculto" aria-live="polite">
+      <div class="progresso-topo">
+        <div class="spinner-sm"></div>
+        <div>
+          <strong>Treinando modelo...</strong>
+          <div class="dica" id="progresso-detalhe">Ajustando pesos e bias, calculando métricas e gerando visualizações.</div>
+        </div>
+      </div>
+      <div class="progresso-barra-trilha">
+        <div class="progresso-barra-indet"></div>
+      </div>
+    </div>
+
+    <!-- ====================================================================
+         ABA 1: CONFIGURAR & TREINAR
+         ==================================================================== -->
+    <section id="main-panel-configurar" class="main-panel {% if aba_inicial == 'configurar' %}ativo{% endif %}" role="tabpanel" aria-label="Configurar e Treinar">
+      <!-- Alerta RF12 (atributo de alerta aplicado apenas quando visível) -->
+      {% if erro %}
+      <div id="alerta-erro-box" class="alerta-erro" role="alert">
+        <div>
+          <strong>Não foi possível executar o treinamento</strong>
+          <span id="alerta-erro-texto">{{ erro }}</span>
+        </div>
+        <button type="button" class="btn-sec" id="btn-fechar-erro" aria-label="Fechar alerta">✕</button>
+      </div>
+      {% else %}
+      <div id="alerta-erro-box" class="alerta-erro oculto">
+        <div>
+          <strong>Não foi possível executar o treinamento</strong>
+          <span id="alerta-erro-texto"></span>
+        </div>
+        <button type="button" class="btn-sec" id="btn-fechar-erro" aria-label="Fechar alerta">✕</button>
+      </div>
+      {% endif %}
+
+      <div class="config-grid">
+        <!-- Coluna Esquerda (~62%): Formulário em 3 sub-blocos numerados -->
+        <div class="config-form-col">
+          <section class="card">
+            <div class="card-header">
+              <h2>⚙️ Configuração do Experimento</h2>
+              <span class="badge badge-info">RF1–RF5 • Sem vazamento</span>
+            </div>
+
+            <form id="form-treino" method="POST" action="/" enctype="multipart/form-data" class="config-form-blocks">
+              <input type="hidden" id="csv_token" name="csv_token" value="{{ form_state.csv_token }}" />
+
+              <!-- Sub-bloco 1: Modelo & Base -->
+              <div class="step-block">
+                <div class="step-block-header">
+                  <span class="step-badge">1</span>
+                  <div>
+                    <h3>Modelo &amp; Base de Dados (RF1 / RF2)</h3>
+                    <p class="dica">Escolha a arquitetura de rede neural e o conjunto de dados para o experimento.</p>
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="campo">
+                    <label for="modelo">Modelo de Rede Neural (RF1)</label>
+                    <select id="modelo" name="modelo">
+                      <option value="perceptron" {% if form_state.modelo == 'perceptron' %}selected{% endif %}>
+                        Perceptron (NumPy — camada única)
+                      </option>
+                      <option value="mlp" {% if form_state.modelo == 'mlp' %}selected{% endif %}>
+                        MLP — Perceptron Multicamadas (PyTorch)
+                      </option>
+                      <option value="cnn" {% if form_state.modelo == 'cnn' %}selected{% endif %}>
+                        CNN — Rede Convolucional (PyTorch)
+                      </option>
+                    </select>
+                    <span class="dica" id="dica-modelo"></span>
+                  </div>
+
+                  <div class="campo">
+                    <label for="base">Base de Dados (RF2)</label>
+                    <select id="base" name="base">
+                      {% for chave, info in bases.items() %}
+                      <option value="{{ chave }}" {% if form_state.base == chave %}selected{% endif %}>
+                        {{ info.nome }}
+                      </option>
+                      {% endfor %}
+                      <option value="csv" {% if form_state.base == 'csv' %}selected{% endif %}>
+                        Base CSV exclusiva do aluno (upload)
+                      </option>
+                    </select>
+                    <span class="dica" id="dica-base">Trocar de base não exige reiniciar o servidor.</span>
+                  </div>
+                </div>
+
+                <div id="bloco-csv" class="secao-config-extra {% if form_state.base != 'csv' %}oculto{% endif %}">
+                  <h4>Upload CSV Exclusivo (RF2)</h4>
+                  <div id="csv-dropzone" class="csv-dropzone">
+                    <input id="arquivo_csv" name="arquivo_csv" type="file" accept=".csv" />
+                    <div class="csv-dropzone-label">📁 Arraste um arquivo .csv ou clique para selecionar</div>
+                    <div class="csv-dropzone-sub">Última coluna = classe • separador vírgula (,) ou ponto e vírgula (;)</div>
+                  </div>
+                  <div id="csv-cache-info" class="dica {% if not form_state.csv_nome %}oculto{% endif %}">
+                    Em cache na sessão: <strong id="csv-cache-nome">{{ form_state.csv_nome }}</strong>
+                  </div>
+                  <div id="csv-preview-cols" class="csv-preview oculto"></div>
+                </div>
+              </div>
+
+              <!-- Sub-bloco 2: Ativação & Hiperparâmetros -->
+              <div class="step-block">
+                <div class="step-block-header">
+                  <span class="step-badge">2</span>
+                  <div>
+                    <h3>Ativação &amp; Hiperparâmetros (RF3 / RF4)</h3>
+                    <p class="dica">Defina a função de ativação, taxa de aprendizado, épocas, lote e reprodutibilidade.</p>
+                  </div>
+                </div>
+
+                <div class="campo">
+                  <label for="ativacao">Função de Ativação (RF3)</label>
+                  <select id="ativacao" name="ativacao">
+                    {% for chave, rotulo in ativacoes.items() %}
+                    <option value="{{ chave }}" {% if form_state.ativacao == chave %}selected{% endif %}>
+                      {{ rotulo }}
+                    </option>
+                    {% endfor %}
+                  </select>
+                  <span class="dica" id="dica-ativacao"></span>
+                </div>
+
+                <div id="aviso-compat" class="aviso-compat oculto">
+                  <span>⚠️</span>
+                  <span id="aviso-compat-texto"></span>
+                </div>
+
+                <div class="form-row-3">
+                  <div class="campo">
+                    <label for="taxa_aprendizado">Taxa de Aprendizado (η)</label>
+                    <input id="taxa_aprendizado" name="taxa_aprendizado" type="number" step="any" min="0.0001" max="10" value="{{ form_state.taxa_aprendizado }}" required />
+                  </div>
+                  <div class="campo">
+                    <label for="epocas">Épocas</label>
+                    <input id="epocas" name="epocas" type="number" step="1" min="1" value="{{ form_state.epocas }}" required />
+                  </div>
+                  <div class="campo">
+                    <label for="tamanho_lote">Lote (batch)</label>
+                    <input id="tamanho_lote" name="tamanho_lote" type="number" step="1" min="1" max="1024" value="{{ form_state.tamanho_lote }}" required />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="campo">
+                    <label for="prop_teste">Proporção de Teste (%)</label>
+                    <input id="prop_teste" name="prop_teste" type="number" step="1" min="5" max="50" value="{{ form_state.prop_teste }}" required />
+                  </div>
+                  <div class="campo">
+                    <label for="semente">Semente Aleatória (reprodutibilidade)</label>
+                    <input id="semente" name="semente" type="number" step="1" value="{{ form_state.semente }}" required />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sub-bloco 3: Configurações Específicas do Modelo -->
+              <div class="step-block">
+                <div class="step-block-header">
+                  <span class="step-badge">3</span>
+                  <div>
+                    <h3>Configurações Específicas do Modelo</h3>
+                    <p class="dica">Opções de visualização 2D, camadas ocultas ou convolução adaptadas ao modelo selecionado.</p>
+                  </div>
+                </div>
+
+                <div id="bloco-perceptron" class="secao-config-extra {% if form_state.modelo != 'perceptron' %}oculto{% endif %}">
+                  <h4>Fronteira 2D do Perceptron (RF10)</h4>
+                  <div class="form-row-2">
+                    <div class="campo">
+                      <label for="attr_x">Atributo do Eixo X</label>
+                      <select id="attr_x" name="attr_x"></select>
+                    </div>
+                    <div class="campo">
+                      <label for="attr_y">Atributo do Eixo Y</label>
+                      <select id="attr_y" name="attr_y"></select>
+                    </div>
+                  </div>
+                  <span class="dica">Selecione dois atributos distintos para projetar e animar a reta separadora época a época.</span>
+                </div>
+
+                <div id="bloco-mlp" class="secao-config-extra {% if form_state.modelo != 'mlp' %}oculto{% endif %}">
+                  <h4>Arquitetura do MLP (RF4)</h4>
+                  <div class="form-row-2">
+                    <div class="campo">
+                      <label for="n_camadas_ocultas">Camadas Ocultas (1–5)</label>
+                      <input id="n_camadas_ocultas" name="n_camadas_ocultas" type="number" step="1" min="1" max="5" value="{{ form_state.n_camadas_ocultas }}" />
+                    </div>
+                    <div class="campo">
+                      <label for="neuronios_ocultos">Neurônios por Camada</label>
+                      <input id="neuronios_ocultos" name="neuronios_ocultos" type="text" value="{{ form_state.neuronios_ocultos }}" placeholder="Ex.: 16, 8" />
+                    </div>
+                  </div>
+                  <span class="dica">Informe 1 número (igual para todas as camadas) ou uma lista separada por vírgula (ex.: 16, 8).</span>
+                </div>
+
+                <div id="bloco-cnn" class="secao-config-extra {% if form_state.modelo != 'cnn' %}oculto{% endif %}">
+                  <h4>Camada Convolucional CNN (RF4)</h4>
+                  <div class="form-row-2">
+                    <div class="campo">
+                      <label for="num_filtros">Número de Filtros (1–32)</label>
+                      <input id="num_filtros" name="num_filtros" type="number" step="1" min="1" max="32" value="{{ form_state.num_filtros }}" />
+                    </div>
+                    <div class="campo">
+                      <label for="tamanho_kernel">Tamanho do Kernel (k×k)</label>
+                      <input id="tamanho_kernel" name="tamanho_kernel" type="number" step="1" min="2" max="7" value="{{ form_state.tamanho_kernel }}" />
+                    </div>
+                  </div>
+                  <span class="dica">Recomendado: kernel 3 (3×3) ou 5 (5×5) em imagens 8×8 ou 28×28.</span>
+                </div>
+              </div>
+
+              <!-- Ação Principal -->
+              <div class="config-submit-bar">
+                <button type="submit" id="btn-treinar" class="btn-treinar">
+                  <span id="btn-treinar-texto">Treinar modelo e analisar parâmetros</span>
+                </button>
+                <span class="dica">
+                  Pré-processamento sem vazamento: média e desvio ajustados apenas no treino (RF5).
+                </span>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <!-- Coluna Direita (~38%): Presets Rápidos + Prévia SVG da Arquitetura -->
+        <aside class="config-aside-col" aria-label="Experimentos rápidos e prévia da arquitetura">
+          <section class="card">
+            <div class="card-header">
+              <h2>⚡ Experimentos Rápidos</h2>
+              <span class="dica">Clique para treinar</span>
+            </div>
+            <div class="presets-grid">
+              <button type="button" class="preset-btn" data-preset="iris_perc_sig">
+                <div class="preset-info">
+                  <span class="preset-title">Iris + Perceptron (Sigmoide)</span>
+                  <span class="preset-sub">Exemplo PDF • η=0.1 • 50 épocas</span>
+                </div>
+                <span class="preset-tag tag-perc">Perceptron</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="iris_perc_degrau">
+                <div class="preset-info">
+                  <span class="preset-title">Iris + Perceptron (Degrau)</span>
+                  <span class="preset-sub">Heaviside • convergência linear</span>
+                </div>
+                <span class="preset-tag tag-perc">Degrau</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="bc_mlp_relu">
+                <div class="preset-info">
+                  <span class="preset-title">Câncer de Mama + MLP (ReLU)</span>
+                  <span class="preset-sub">2 camadas (16, 8) • 30 atributos</span>
+                </div>
+                <span class="preset-tag tag-mlp">MLP</span>
+              </button>
+              <button type="button" class="preset-btn" data-preset="digits_cnn_relu">
+                <div class="preset-info">
+                  <span class="preset-title">Dígitos 8×8 + CNN (8 filtros)</span>
+                  <span class="preset-sub">Kernel 3×3 • mapas de ativação</span>
+                </div>
+                <span class="preset-tag tag-cnn">CNN</span>
+              </button>
+              <button type="button" class="preset-btn preset-erro" data-preset="rf12_cnn_iris">
+                <div class="preset-info">
+                  <span class="preset-title">Demonstrar Erro RF12 (CNN + Iris)</span>
+                  <span class="preset-sub">Validação amigável sem derrubar o app</span>
+                </div>
+                <span class="preset-tag tag-rf12">RF12</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2>🧠 Prévia da Arquitetura</h2>
+              <span class="arch-summary" id="arch-summary-text">—</span>
+            </div>
+            <div class="arch-card-clean">
+              <div id="svg-arquitetura-wrap" class="arch-svg-wrap" aria-label="Diagrama esquemático da rede neural"></div>
+              <div class="arch-meta-row">
+                <span class="dica" id="arch-params-est">Parâmetros estimados: —</span>
+                <span class="badge badge-info" id="arch-engine-badge">NumPy</span>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ABA 2: RESULTADOS & MÉTRICAS (RF7 / RF8)
+         ==================================================================== -->
+    <section id="main-panel-resultados" class="main-panel {% if aba_inicial == 'resultados' %}ativo{% endif %}" role="tabpanel" aria-label="Resultados e Métricas">
+      <div id="empty-resultados" class="empty-state-card {% if tem_resultado %}oculto{% endif %}">
+        <div class="empty-ico" aria-hidden="true">📈</div>
+        <h2>Nenhum resultado de treinamento ainda</h2>
+        <p>
+          Configure os parâmetros na primeira aba ou execute um dos experimentos prontos abaixo para visualizar
+          KPIs, curvas de perda e acurácia (RF7) e a matriz de confusão interativa (RF8).
+        </p>
+        <div class="empty-actions">
+          <button type="button" class="btn-treinar btn-auto" data-goto-tab="configurar">⚙️ Ir para Configurar &amp; Treinar</button>
+          <button type="button" class="btn-sec" data-preset="iris_perc_sig">⚡ Iris + Perceptron</button>
+          <button type="button" class="btn-sec" data-preset="bc_mlp_relu">⚡ Câncer + MLP</button>
+          <button type="button" class="btn-sec" data-preset="digits_cnn_relu">⚡ Dígitos + CNN</button>
+        </div>
+      </div>
+
+      <div id="content-resultados" class="panel-stack {% if not tem_resultado %}oculto{% endif %}">
+        <!-- Resumo de KPIs -->
+        <section class="card">
+          <div class="card-header">
+            <h2 id="res-titulo-header">
+              {% if tem_resultado %}{{ resultado.modelo_nome }} — {{ dados.nome }}{% else %}Resumo do Treinamento{% endif %}
+            </h2>
+            <div class="btn-group">
+              <span class="badge badge-ok" id="res-badge-rf5">RF5 • Sem vazamento</span>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card kpi-success">
+              <span class="kpi-label">Acurácia Treino</span>
+              <span class="kpi-value" id="kpi-acc-treino">{% if tem_resultado %}{{ "%.1f"|format(resultado.acuracia_treino * 100) }}%{% else %}—{% endif %}</span>
+              <span class="kpi-sub" id="kpi-n-treino">{% if tem_resultado %}{{ dados.X_treino|length }} amostras{% endif %}</span>
+            </div>
+            <div class="kpi-card kpi-success">
+              <span class="kpi-label">Acurácia Teste</span>
+              <span class="kpi-value" id="kpi-acc-teste">{% if tem_resultado %}{{ "%.1f"|format(resultado.acuracia_teste * 100) }}%{% else %}—{% endif %}</span>
+              <span class="kpi-sub" id="kpi-n-teste">{% if tem_resultado %}{{ dados.X_teste|length }} amostras{% endif %}</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" id="kpi-perda-nome">{% if tem_resultado %}{{ resultado.nome_perda }}{% else %}Perda Final{% endif %}</span>
+              <span class="kpi-value" id="kpi-perda-val">{% if tem_resultado %}{{ "%.4f"|format(resultado.perda_final) }}{% else %}—{% endif %}</span>
+              <span class="kpi-sub" id="kpi-perda-sub">{% if tem_resultado %}Época {{ resultado.epocas_executadas }}{% endif %}</span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Épocas / Status</span>
+              <span class="kpi-value" id="kpi-epocas">{% if tem_resultado %}{{ resultado.epocas_executadas }}/{{ resultado.epocas_solicitadas }}{% else %}—{% endif %}</span>
+              <span class="kpi-sub" id="kpi-convergiu">
+                {% if tem_resultado %}
+                  {% if resultado.convergiu is sameas true %}
+                    <span class="badge badge-ok">Convergiu (0 erros)</span>
+                  {% elif resultado.convergiu is sameas false %}
+                    <span class="badge badge-aviso">Não zerou erros</span>
+                  {% else %}
+                    Treino concluído
+                  {% endif %}
+                {% endif %}
+              </span>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Tempo / Parâmetros</span>
+              <span class="kpi-value" id="kpi-tempo">{% if tem_resultado %}{{ "%.2f"|format(resultado.tempo_treino_seg) }}s{% else %}—{% endif %}</span>
+              <span class="kpi-sub" id="kpi-params">{% if tem_resultado %}{{ resultado.total_parametros }} params{% endif %}</span>
+            </div>
+          </div>
+
+          <div class="rf5-strip" id="res-escala-box">
+            <span class="rf5-tag">Pré-processamento (RF5)</span>
+            <span class="rf5-text">
+              <span id="res-escala-info">{% if dados %}{{ dados.escala_info }}{% endif %}</span>
+              <span id="res-subconjunto-info">{% if dados and dados.subconjunto_info %} • <strong>Amostragem:</strong> {{ dados.subconjunto_info }}{% endif %}</span>
+            </span>
+          </div>
+
+          <details class="obs-details" id="res-details-box">
+            <summary>Detalhes da arquitetura e observações técnicas</summary>
+            <div class="obs-details-body">
+              <div class="meta-pills" id="res-meta-pills">
+                {% if tem_resultado %}
+                <span class="meta-pill"><strong>Modelo:</strong> {{ resultado.modelo_nome }}</span>
+                <span class="meta-pill"><strong>Base:</strong> {{ dados.nome }} ({{ dados.total_amostras }} amostras)</span>
+                <span class="meta-pill"><strong>Ativação:</strong> {{ resultado.ativacao_nome }}</span>
+                <span class="meta-pill"><strong>Arquitetura:</strong> {{ resultado.arquitetura_resumo }} ({{ resultado.total_parametros }} parâmetros)</span>
+                {% endif %}
+              </div>
+              <ul id="res-observacoes" class="obs-lista {% if not (tem_resultado and resultado.observacoes) %}oculto{% endif %}">
+                {% if tem_resultado and resultado.observacoes %}
+                  {% for obs in resultado.observacoes %}
+                  <li>{{ obs }}</li>
+                  {% endfor %}
+                {% endif %}
+              </ul>
+            </div>
+          </details>
+        </section>
+
+        <!-- Curvas de Aprendizado (RF7) -->
+        <section class="card">
+          <div class="card-header">
+            <h2>Curvas de Aprendizado (RF7)</h2>
+            <div class="btn-group">
+              <button type="button" class="btn-sec" id="btn-toggle-mpl-curvas">Ver Matplotlib</button>
+              <button type="button" class="btn-sec" id="btn-baixar-curvas">⬇ Baixar PNG</button>
+            </div>
+          </div>
+
+          <div id="curvas-interativas-wrap" class="charts-grid-2">
+            <div>
+              <h3 class="sub-title">Perda por Época</h3>
+              <div class="chart-box"><canvas id="chart-perda"></canvas></div>
+            </div>
+            <div>
+              <h3 class="sub-title">Acurácia (Treino vs Teste)</h3>
+              <div class="chart-box"><canvas id="chart-acuracia"></canvas></div>
+            </div>
+          </div>
+
+          <div id="curvas-mpl-wrap" class="{% if not (graficos and graficos.perda_acuracia) %}oculto{% endif %}" style="margin-top: 0.85rem;">
+            <img id="img-perda-acuracia" class="img-grafico"
+                 src="{% if graficos and graficos.perda_acuracia %}data:image/png;base64,{{ graficos.perda_acuracia }}{% endif %}"
+                 alt="Gráficos de perda e acurácia por época" />
+          </div>
+        </section>
+
+        <!-- Matriz de Confusão (RF8) -->
+        <section class="card">
+          <div class="card-header">
+            <h2>Matriz de Confusão — Conjunto de Teste (RF8)</h2>
+            <div class="btn-group">
+              <button type="button" class="btn-sec" id="btn-toggle-mpl-cm">Ver Matplotlib</button>
+              <button type="button" class="btn-sec" id="btn-baixar-cm">⬇ Baixar PNG</button>
+            </div>
+          </div>
+
+          <div id="cm-interativa-wrap" class="cm-layout">
+            <div class="cm-table-wrap" id="cm-grid-container"></div>
+            <div class="cm-info-box" id="cm-detalhe-box">
+              <h4>Inspeção da Matriz</h4>
+              <p class="dica" style="margin: 0 0 0.65rem;">Passe o mouse sobre qualquer célula para ver acertos, erros e percentual por classe real.</p>
+              <div id="cm-hover-stats"></div>
+              <div class="cm-legend">
+                <span><i class="cm-swatch cm-swatch-ok"></i> Acertos (diagonal)</span>
+                <span><i class="cm-swatch cm-swatch-err"></i> Erros (fora da diagonal)</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="cm-mpl-wrap" class="oculto" style="margin-top: 0.85rem;">
+            <img id="img-matriz-confusao" class="img-grafico"
+                 src="{% if graficos and graficos.matriz_confusao %}data:image/png;base64,{{ graficos.matriz_confusao }}{% endif %}"
+                 alt="Matriz de confusão do conjunto de teste" />
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ABA 3: PESOS & BIAS (RF9 e Seção 6)
+         ==================================================================== -->
+    <section id="main-panel-pesos" class="main-panel" role="tabpanel" aria-label="Pesos e Bias">
+      <div id="empty-pesos" class="empty-state-card {% if tem_resultado %}oculto{% endif %}">
+        <div class="empty-ico" aria-hidden="true">⚖️</div>
+        <h2>Inspeção de Pesos &amp; Bias (RF9)</h2>
+        <p>
+          Treine um modelo para acompanhar a evolução de cada peso e do bias época a época, comparar valores iniciais vs. finais,
+          analisar a norma L2 por camada e exportar a tabela em CSV.
+        </p>
+        <div class="empty-actions">
+          <button type="button" class="btn-treinar btn-auto" data-goto-tab="configurar">⚙️ Ir para Configurar &amp; Treinar</button>
+          <button type="button" class="btn-sec" data-preset="iris_perc_sig">⚡ Iris + Perceptron</button>
+          <button type="button" class="btn-sec" data-preset="bc_mlp_relu">⚡ Câncer + MLP</button>
+        </div>
+      </div>
+
+      <div id="content-pesos" class="panel-stack {% if not tem_resultado %}oculto{% endif %}">
+        <!-- Bloco A (Lado a lado em desktop): Inspetor de Época + Trajetória -->
+        <div class="pesos-top-grid">
+          <section class="card">
+            <div class="card-header">
+              <h2 id="pesos-foco-titulo">
+                {% if tem_resultado %}{{ resultado.unidade_foco_titulo }} — Pesos e Bias (RF9){% else %}Inspetor de Época (RF9){% endif %}
+              </h2>
+            </div>
+
+            <div id="inspetor-epoca-wrap" class="epoch-player">
+              <div class="epoch-controls">
+                <button type="button" class="btn-sec" id="btn-ep-prev" title="Época anterior">◀</button>
+                <button type="button" class="btn-sec" id="btn-ep-play" title="Animar épocas">▶ Play</button>
+                <button type="button" class="btn-sec" id="btn-ep-next" title="Próxima época">▶</button>
+                <input type="range" id="slider-epoca-pesos" class="epoch-slider" min="0" max="0" value="0" aria-label="Selecionar época dos pesos" />
+                <span class="epoch-readout" id="label-epoca-pesos">Época 0 / 0</span>
+              </div>
+              <div id="pesos-barras-vivas" class="weights-bars-grid weights-bars-scroll"></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2>Trajetória dos Pesos e Bias</h2>
+              <div class="btn-group">
+                <button type="button" class="btn-sec" id="btn-toggle-mpl-traj">Ver Matplotlib</button>
+                <button type="button" class="btn-sec" id="btn-baixar-traj">⬇ Baixar PNG</button>
+              </div>
+            </div>
+
+            <div id="traj-interativa-wrap" class="chart-box chart-box-tall">
+              <canvas id="chart-trajetoria"></canvas>
+            </div>
+            <div id="traj-mpl-wrap" class="{% if not (graficos and graficos.evolucao_parametros) %}oculto{% endif %}" style="margin-top: 0.75rem;">
+              <img id="img-evolucao-params" class="img-grafico"
+                   src="{% if graficos and graficos.evolucao_parametros %}data:image/png;base64,{{ graficos.evolucao_parametros }}{% endif %}"
+                   alt="Trajetória dos pesos e do bias ao longo das épocas" />
+            </div>
+          </section>
+        </div>
+
+        <!-- Bloco B: Tabelas de Parâmetros com Seletor em Pílulas -->
+        <section class="card">
+          <div class="card-header">
+            <div class="header-with-pills">
+              <h2>Tabelas de Parâmetros</h2>
+              <div class="sub-pills" role="tablist" aria-label="Modo da tabela de parâmetros">
+                <button type="button" class="sub-pill ativo" role="tab" aria-selected="true" data-pesos-sub="epocas">
+                  Marcos por Época (com Δ total)
+                </button>
+                <button type="button" class="sub-pill" role="tab" aria-selected="false" data-pesos-sub="completa">
+                  Tabela Completa Inicial × Final × Δ
+                </button>
+              </div>
+            </div>
+            <button type="button" class="btn-sec" id="btn-exportar-csv">⬇ Exportar CSV</button>
+          </div>
+
+          <div id="subpanel-pesos-epocas">
+            <p class="dica" style="margin: 0 0 0.65rem;">
+              Evolução dos parâmetros em épocas selecionadas e variação acumulada (<strong>Δ total</strong> = Final − Inicial).
+            </p>
+            <div class="tabela-wrap" id="tabela-epocas-wrap">
+              <table class="data-table" id="tabela-epocas">
+                <thead>
+                  {% if tem_resultado %}
+                  <tr>
+                    <th>Época</th>
+                    <th>bias</th>
+                    {% for nome_w in resultado.nomes_pesos_foco[:9] %}
+                    <th title="{{ nome_w }}">w{{ loop.index }} ({{ nome_w[:14] }}{% if nome_w|length > 14 %}…{% endif %})</th>
+                    {% endfor %}
+                  </tr>
+                  {% endif %}
+                </thead>
+                <tbody>
+                  {% if tem_resultado %}
+                    {% for linha in resultado.tabela_epocas_foco %}
+                    <tr class="{% if linha.eh_delta %}linha-delta{% endif %}">
+                      <td>{{ linha.epoca }}</td>
+                      <td>{{ "%+.3f"|format(linha.bias) }}</td>
+                      {% for val in linha.pesos %}
+                      <td>{{ "%+.3f"|format(val) }}</td>
+                      {% endfor %}
+                    </tr>
+                    {% endfor %}
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="subpanel-pesos-completa" class="oculto">
+            <div class="table-toolbar">
+              <input type="search" id="filtro-tabela-params" class="table-search" placeholder="Filtrar parâmetro ou atributo..." />
+              <span class="dica" id="contagem-tabela-params">Clique no cabeçalho para ordenar</span>
+            </div>
+            <div class="tabela-wrap tabela-scroll">
+              <table class="data-table" id="tabela-inicial-final">
+                <thead>
+                  <tr>
+                    <th class="sortable" data-sort="parametro">Parâmetro ⇅</th>
+                    <th class="sortable td-left" data-sort="nome">Atributo / Ligação ⇅</th>
+                    <th class="sortable" data-sort="inicial">Inicial (Ép. 0) ⇅</th>
+                    <th class="sortable" data-sort="final">Final ⇅</th>
+                    <th class="sortable" data-sort="delta">Δ (Final − Inicial) ⇅</th>
+                    <th class="sortable" data-sort="abs_delta">|Δ| ⇅</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% if tem_resultado %}
+                    {% for item in resultado.tabela_inicial_final %}
+                    <tr>
+                      <td>{{ item.parametro }}</td>
+                      <td class="td-left">{{ item.nome }}</td>
+                      <td>{{ "%+.4f"|format(item.inicial) }}</td>
+                      <td>{{ "%+.4f"|format(item.final) }}</td>
+                      <td class="{% if item.delta >= 0 %}num-pos{% else %}num-neg{% endif %}">{{ "%+.4f"|format(item.delta) }}</td>
+                      <td>{{ "%.4f"|format(item.delta|abs) }}</td>
+                    </tr>
+                    {% endfor %}
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bloco C: Norma da Variação por Camada & Mapa de Pesos -->
+        <section class="card">
+          <div class="card-header">
+            <h2>Norma da variação dos pesos por camada (||ΔW||₂)</h2>
+            <div class="btn-group">
+              <button type="button" class="btn-sec" id="btn-toggle-mpl-norma">Ver Matplotlib</button>
+              <button type="button" class="btn-sec" id="btn-baixar-norma">⬇ Baixar PNG</button>
+            </div>
+          </div>
+
+          <div class="tabela-wrap" style="margin-bottom: 1rem;">
+            <table class="data-table" id="tabela-normas">
+              <thead>
+                <tr>
+                  <th>Camada</th>
+                  <th>||ΔW|| Época 1</th>
+                  <th>||ΔW|| Última Época</th>
+                  <th>||ΔW|| Média/Época</th>
+                  <th>||W_final − W_inicial||₂ Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% if tem_resultado %}
+                  {% for item in resultado.resumo_normas_camadas %}
+                  <tr>
+                    <td>{{ item.camada }}</td>
+                    <td>{{ "%.4f"|format(item.norma_epoca_1) }}</td>
+                    <td>{{ "%.4f"|format(item.norma_ultima_epoca) }}</td>
+                    <td>{{ "%.4f"|format(item.norma_media) }}</td>
+                    <td><strong>{{ "%.4f"|format(item.norma_delta_total) }}</strong></td>
+                  </tr>
+                  {% endfor %}
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+          <div id="norma-interativa-wrap" class="chart-box">
+            <canvas id="chart-normas"></canvas>
+          </div>
+          <div id="norma-mpl-wrap" class="{% if not (graficos and graficos.norma_camadas) %}oculto{% endif %}" style="margin-top: 0.75rem;">
+            <img id="img-norma-camadas" class="img-grafico"
+                 src="{% if graficos and graficos.norma_camadas %}data:image/png;base64,{{ graficos.norma_camadas }}{% endif %}"
+                 alt="Norma da variação dos pesos por camada por época" />
+          </div>
+        </section>
+
+        <section class="card {% if tem_resultado and not (graficos and graficos.mapa_pesos) %}oculto{% endif %}" id="card-mapa-pesos-tab2">
+          <div class="card-header">
+            <h2>Mapa de Pesos — Inicial vs Final (Seção 6)</h2>
+            <button type="button" class="btn-sec" id="btn-baixar-mapa-pesos">⬇ Baixar PNG</button>
+          </div>
+          <img id="img-mapa-pesos" class="img-grafico"
+               src="{% if graficos and graficos.mapa_pesos %}data:image/png;base64,{{ graficos.mapa_pesos }}{% endif %}"
+               alt="Mapa de calor dos pesos iniciais e finais" />
+        </section>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ABA 4: FRONTEIRA / FILTROS / CAMADAS (RF10 e RF11)
+         ==================================================================== -->
+    <section id="main-panel-visualizacao" class="main-panel" role="tabpanel" aria-label="Fronteira de decisão ou Filtros CNN">
+      <div id="empty-visualizacao" class="empty-state-card {% if tem_resultado %}oculto{% endif %}">
+        <div class="empty-ico" aria-hidden="true">🎯</div>
+        <h2>Visualização Geométrica &amp; Convolucional (RF10 / RF11)</h2>
+        <p>
+          Treine um <strong>Perceptron</strong> para animar a fronteira de decisão 2D, uma <strong>CNN</strong> para inspecionar
+          kernels e mapas de ativação, ou um <strong>MLP</strong> para explorar as camadas ocultas.
+        </p>
+        <div class="empty-actions">
+          <button type="button" class="btn-treinar btn-auto" data-goto-tab="configurar">⚙️ Ir para Configurar &amp; Treinar</button>
+          <button type="button" class="btn-sec" data-preset="iris_perc_sig">⚡ Fronteira 2D (Iris)</button>
+          <button type="button" class="btn-sec" data-preset="digits_cnn_relu">⚡ Filtros CNN (Dígitos)</button>
+        </div>
+      </div>
+
+      <div id="content-visualizacao" class="panel-stack {% if not tem_resultado %}oculto{% endif %}">
+        <!-- Bloco Perceptron (RF10) -->
+        <section class="card {% if not (tem_resultado and resultado.modelo == 'perceptron') %}oculto{% endif %}" id="visual-perceptron">
+          <div class="card-header">
+            <h2>Fronteira de Decisão do Perceptron ao Longo das Épocas (RF10)</h2>
+            <button type="button" class="btn-sec" id="btn-baixar-fronteira">⬇ Baixar PNG Comparativo</button>
+          </div>
+
+          <div class="epoch-player" style="margin-bottom: 1.15rem;">
+            <div class="epoch-controls">
+              <button type="button" class="btn-sec" id="btn-fr-prev">◀ Anterior</button>
+              <button type="button" class="btn-sec" id="btn-fr-play">▶ Animar</button>
+              <button type="button" class="btn-sec" id="btn-fr-next">Próximo ▶</button>
+              <input type="range" id="slider-fronteira" class="epoch-slider" min="0" max="0" value="0" aria-label="Época da fronteira de decisão" />
+              <span class="epoch-readout" id="label-fronteira-epoca">Época 0</span>
+            </div>
+
+            <div class="boundary-stage">
+              <div class="canvas-container">
+                <canvas id="canvas-fronteira" width="740" height="470"></canvas>
+                <div id="fronteira-tooltip" class="canvas-tooltip oculto"></div>
+              </div>
+              <div class="boundary-stats">
+                <div class="dica" id="fronteira-subtitulo">Evolução da reta separadora nos atributos padronizados de treino.</div>
+                <div class="equation-box" id="fronteira-equacao">w_x·x + w_y·y + b = 0</div>
+                <div class="kpi-card" style="padding: 0.65rem 0.85rem;">
+                  <span class="kpi-label">Acurácia Treino na Época</span>
+                  <span class="kpi-value" id="fronteira-acc" style="font-size: 1.3rem;">—</span>
+                </div>
+                <div class="mono" style="font-size: 0.81rem; color: var(--text-secondary);" id="fronteira-coefs"></div>
+                <div class="legend-inline" id="fronteira-legenda"></div>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="sub-title">Painel Comparativo (Épocas Selecionadas — Matplotlib)</h3>
+          <img id="img-fronteira-perceptron" class="img-grafico"
+               src="{% if graficos and graficos.fronteira_perceptron %}data:image/png;base64,{{ graficos.fronteira_perceptron }}{% endif %}"
+               alt="Fronteira de decisão do Perceptron em épocas selecionadas" />
+        </section>
+
+        <!-- Bloco CNN (RF11) -->
+        <section class="card {% if not (tem_resultado and resultado.modelo == 'cnn') %}oculto{% endif %}" id="visual-cnn">
+          <div class="card-header">
+            <h2>Visualização dos Filtros da CNN — Antes e Depois (RF11)</h2>
+            <div class="btn-group">
+              <button type="button" class="btn-sec" id="btn-baixar-filtros-cnn">⬇ PNG Filtros</button>
+              <button type="button" class="btn-sec" id="btn-baixar-mapas-cnn">⬇ PNG Mapas</button>
+            </div>
+          </div>
+
+          <p class="dica" style="margin-top: 0;">
+            Clique em qualquer filtro abaixo para inspecionar seus pesos numéricos (Inicial, Final e Δ) e o mapa de ativação gerado nas imagens de teste.
+          </p>
+
+          <div id="cnn-filtros-grade" class="cnn-filters-grid" style="margin-bottom: 1.1rem;"></div>
+
+          <h3 class="sub-title" id="cnn-filtro-sel-titulo">Detalhes do Filtro 1</h3>
+          <div id="cnn-filtro-detalhes" class="cnn-detail-grid" style="margin-bottom: 1.25rem;"></div>
+
+          <h3 class="sub-title">Palco de Ativação — Imagens de Teste</h3>
+          <div id="cnn-amostras-strip" class="cnn-samples-strip" style="margin-bottom: 0.9rem;"></div>
+          <div id="cnn-ativacao-palco" class="cnn-activation-stage" style="margin-bottom: 1.35rem;"></div>
+
+          <h3 class="sub-title">Painéis Completos (Matplotlib — Alta Resolução)</h3>
+          <img id="img-filtros-cnn" class="img-grafico" style="margin-bottom: 1rem;"
+               src="{% if graficos and graficos.filtros_cnn %}data:image/png;base64,{{ graficos.filtros_cnn }}{% endif %}"
+               alt="Filtros da CNN antes e depois do treinamento" />
+          <img id="img-mapas-cnn" class="img-grafico {% if not (graficos and graficos.mapas_ativacao_cnn) %}oculto{% endif %}"
+               src="{% if graficos and graficos.mapas_ativacao_cnn %}data:image/png;base64,{{ graficos.mapas_ativacao_cnn }}{% endif %}"
+               alt="Mapas de características dos filtros em uma imagem de teste" />
+        </section>
+
+        <!-- Bloco MLP -->
+        <section class="card {% if not (tem_resultado and resultado.modelo == 'mlp') %}oculto{% endif %}" id="visual-mlp">
+          <div class="card-header">
+            <h2>Transformação Não Linear do MLP &amp; Mapa de Pesos</h2>
+            <button type="button" class="btn-sec" id="btn-baixar-mapa-mlp">⬇ Baixar PNG</button>
+          </div>
+          <div class="mlp-explainer">
+            <div class="mlp-step-box">
+              <h4>1. Combinação de Hiperplanos</h4>
+              <p>Diferente do Perceptron (1 única reta), cada neurônio oculto do MLP define seu próprio hiperplano no espaço de entrada.</p>
+            </div>
+            <div class="mlp-step-box">
+              <h4>2. Não Linearidade por Ativação</h4>
+              <p>A função de ativação (<strong id="mlp-ativ-nome">{% if tem_resultado %}{{ resultado.ativacao_nome }}{% endif %}</strong>) dobra o espaço de características, permitindo fronteiras curvas e problemas não linearmente separáveis.</p>
+            </div>
+            <div class="mlp-step-box">
+              <h4>3. Arquitetura Treinada</h4>
+              <p id="mlp-arq-info">{% if tem_resultado %}{{ resultado.arquitetura_resumo }} ({{ resultado.total_parametros }} parâmetros){% endif %}</p>
+            </div>
+          </div>
+          <h3 class="sub-title">Mapa de Pesos — Inicial vs Final</h3>
+          <img id="img-mapa-pesos-mlp" class="img-grafico"
+               src="{% if graficos and graficos.mapa_pesos %}data:image/png;base64,{{ graficos.mapa_pesos }}{% endif %}"
+               alt="Mapa de calor dos pesos iniciais e finais do MLP" />
+        </section>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         ABA 5: LABORATÓRIO & COMPARADOR
+         ==================================================================== -->
+    <section id="main-panel-laboratorio" class="main-panel" role="tabpanel" aria-label="Laboratório e Comparador">
+      <!-- Sub-navegação em 3 pílulas limpas -->
+      <div class="lab-subnav" role="tablist" aria-label="Ferramentas do Laboratório">
+        <button type="button" class="sub-pill ativo" role="tab" aria-selected="true" data-lab-sub="predicao">
+          🔮 Predição ao Vivo
+        </button>
+        <button type="button" class="sub-pill" role="tab" aria-selected="false" data-lab-sub="passo">
+          🧮 Passo a Passo — Seção 7.1
+        </button>
+        <button type="button" class="sub-pill" role="tab" aria-selected="false" data-lab-sub="comparador">
+          📊 Histórico &amp; Comparador <span class="tab-count" id="sub-hist-count">0</span>
+        </button>
+      </div>
+
+      <!-- Sub-aba 5.1: Predição ao Vivo -->
+      <div id="subpanel-lab-predicao" class="panel-stack">
+        <div id="empty-lab-pred" class="empty-state-card {% if tem_resultado %}oculto{% endif %}">
+          <div class="empty-ico" aria-hidden="true">🔮</div>
+          <h2>Simulador de Predição ao Vivo</h2>
+          <p>Treine qualquer modelo (Perceptron, MLP ou CNN) para testar entradas personalizadas ou imagens de teste em tempo real.</p>
+          <div class="empty-actions">
+            <button type="button" class="btn-treinar btn-auto" data-goto-tab="configurar">⚙️ Configurar &amp; Treinar</button>
+            <button type="button" class="btn-sec" data-preset="iris_perc_sig">⚡ Iris + Perceptron</button>
+          </div>
+        </div>
+
+        <section class="card {% if not tem_resultado %}oculto{% endif %}" id="card-predicao">
+          <div class="card-header">
+            <h2>🔮 Simulador de Predição ao Vivo</h2>
+            <div class="btn-group">
+              <button type="button" class="btn-sec" id="btn-pred-reset">Resetar Médias</button>
+              <button type="button" class="btn-sec" id="btn-pred-aleatorio">Amostra Aleatória</button>
+              <button type="button" class="btn-sec btn-ativo" id="btn-pred-executar">Prever Agora</button>
+            </div>
+          </div>
+
+          <div class="lab-pred-layout">
+            <div>
+              <div id="pred-inputs-tabular" class="sliders-grid"></div>
+              <div id="pred-inputs-imagem" class="oculto">
+                <p class="dica" style="margin-top: 0;">Selecione uma imagem do conjunto de teste ou informe um índice para executar inferência ao vivo:</p>
+                <div id="pred-img-strip" class="cnn-samples-strip" style="margin-bottom: 0.75rem;"></div>
+                <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                  <div class="campo" style="width: 150px;">
+                    <label for="pred-img-idx">Índice de teste</label>
+                    <input type="number" id="pred-img-idx" min="0" value="0" />
+                  </div>
+                  <div id="pred-img-preview-box" class="oculto" style="display: flex; align-items: center; gap: 0.7rem;">
+                    <canvas id="pred-img-canvas" width="8" height="8" style="width: 68px; height: 68px; image-rendering: pixelated; border-radius: 6px; border: 1px solid var(--border);"></canvas>
+                    <div class="dica" id="pred-img-real-info"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pred-result-box">
+              <div class="pred-class-banner">
+                <div class="lbl">Classe Prevista</div>
+                <div class="val" id="pred-classe-out">—</div>
+              </div>
+              <div id="pred-probs-list" class="prob-list"></div>
+              <details style="font-size: 0.78rem; color: var(--text-muted);">
+                <summary style="cursor: pointer; font-weight: 600;">Detalhes técnicos (z e entrada padronizada)</summary>
+                <pre id="pred-detalhes-tec" style="margin: 0.45rem 0 0; white-space: pre-wrap; font-size: 0.74rem;">—</pre>
+              </details>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sub-aba 5.2: Passo a Passo — Seção 7.1 (Perceptron) -->
+      <div id="subpanel-lab-passo" class="panel-stack oculto">
+        <div id="empty-lab-passo" class="empty-state-card {% if tem_resultado and resultado.modelo == 'perceptron' %}oculto{% endif %}">
+          <div class="empty-ico" aria-hidden="true">🧮</div>
+          <h2>Cálculo Passo a Passo — Seção 7.1 (Perceptron)</h2>
+          <p id="empty-lab-passo-msg">
+            A calculadora da primeira atualização de pesos e bias (Seção 7.1) aplica-se ao modelo <strong>Perceptron</strong>.
+            Treine um Perceptron para inspecionar z, φ(z), erro e Δw passo a passo.
+          </p>
+          <div class="empty-actions">
+            <button type="button" class="btn-treinar btn-auto" data-preset="iris_perc_sig">⚡ Rodar Iris + Perceptron (Sigmoide)</button>
+            <button type="button" class="btn-sec" data-goto-tab="configurar">⚙️ Configurar Manualmente</button>
+          </div>
+        </div>
+
+        <section class="card {% if not (tem_resultado and resultado.modelo == 'perceptron') %}oculto{% endif %}" id="card-passo-manual">
+          <div class="card-header">
+            <h2>🧮 Calculadora Passo a Passo da 1ª Atualização (Seção 7.1)</h2>
+            <div class="btn-group">
+              <button type="button" class="btn-sec" id="btn-passo-prev">◀ Amostra</button>
+              <input type="number" id="input-passo-idx" min="0" value="0" aria-label="Índice da amostra de treino" class="passo-idx-input" />
+              <button type="button" class="btn-sec" id="btn-passo-next">Amostra ▶</button>
+              <button type="button" class="btn-sec btn-ativo" id="btn-passo-calc">Calcular</button>
+            </div>
+          </div>
+
+          <div id="passo-manual-conteudo">
+            <p class="dica">Selecione uma amostra do conjunto de treino para inspecionar todas as contas da primeira atualização do Neurônio 1 a partir da Época 0.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sub-aba 5.3: Histórico & Comparador -->
+      <div id="subpanel-lab-comparador" class="panel-stack oculto">
+        <section class="card" id="card-comparador">
+          <div class="card-header">
+            <h2>📊 Histórico e Comparador de Experimentos</h2>
+            <button type="button" class="btn-sec btn-perigo" id="btn-limpar-historico">Limpar Histórico</button>
+          </div>
+          <div class="tabela-wrap">
+            <table class="data-table" id="tabela-historico">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th class="td-left">Modelo</th>
+                  <th class="td-left">Base</th>
+                  <th class="td-left">Ativação</th>
+                  <th>η</th>
+                  <th>Épocas</th>
+                  <th>Acc Treino</th>
+                  <th>Acc Teste</th>
+                  <th>Perda</th>
+                  <th>Tempo</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-historico">
+                <tr>
+                  <td colspan="11" style="text-align: center; color: var(--text-muted); padding: 1.4rem;">
+                    Nenhum experimento registrado ainda nesta sessão. Treine um modelo para comparar lado a lado aqui.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-msg" class="toast-msg" aria-live="polite"></div>
+
+  <script>
+    window.APP_BOOT = {
+      atributosPorBase: {{ atributos_json | safe }},
+      csvAtributos: {{ csv_atributos_json | safe }},
+      initialAttrX: "{{ form_state.attr_x }}",
+      initialAttrY: "{{ form_state.attr_y }}",
+      initialTab: "{{ aba_inicial }}",
+      initialPayload: {% if resultado_json is defined and resultado_json %}{{ resultado_json | safe }}{% else %}null{% endif %}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

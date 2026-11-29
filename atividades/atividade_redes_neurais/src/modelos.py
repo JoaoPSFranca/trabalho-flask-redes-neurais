@@ -66,6 +66,10 @@ class ResultadoTreino:
     mapas_pesos: dict[str, Any] | None = None
     filtros_cnn: dict[str, Any] | None = None
     observacoes: list[str] = field(default_factory=list)
+    fronteira_interativa: dict[str, Any] | None = None
+    filtros_interativos: dict[str, Any] | None = None
+    passo_manual_disponivel: bool = False
+    artefato_inferencia: dict[str, Any] | None = None
 
 
 def _selecionar_epocas_tabela(total_epocas: int) -> list[int]:
@@ -238,6 +242,7 @@ class PerceptronNumPy:
         W = rng.normal(loc=0.0, scale=0.3, size=(n_attrs, n_saidas)).astype(np.float64)
         b = np.zeros(n_saidas, dtype=np.float64)
         W_inicial = W.copy()
+        b_inicial = b.copy()
 
         historico_W = [W.copy()]
         historico_b = [b.copy()]
@@ -377,6 +382,42 @@ class PerceptronNumPy:
                 f"Problema multiclasse ({n_classes} classes): implementada estratégia Um-contra-Todos com {n_classes} neurônios de saída."
             )
 
+        retas_por_epoca = [
+            {
+                "epoca": ep,
+                "w_x": float(historico_W[ep][attr_x_idx, 0]),
+                "w_y": float(historico_W[ep][attr_y_idx, 0]),
+                "bias": float(historico_b[ep][0]),
+                "acc_treino": float(historico_acc_tr[ep]),
+            }
+            for ep in range(len(historico_W))
+        ]
+
+        fronteira_interativa = {
+            "attr_x_idx": attr_x_idx,
+            "attr_y_idx": attr_y_idx,
+            "attr_x_nome": dados.nomes_atributos[attr_x_idx],
+            "attr_y_nome": dados.nomes_atributos[attr_y_idx],
+            "subtitulo": subtitulo_fronteira,
+            "pontos_treino": {
+                "x": [float(v) for v in X_tr[:, attr_x_idx]],
+                "y": [float(v) for v in X_tr[:, attr_y_idx]],
+                "classe": [int(c) for c in y_tr],
+            },
+            "retas_por_epoca": retas_por_epoca,
+        }
+
+        artefato_inferencia = {
+            "modelo": "perceptron",
+            "ativacao": self.ativacao,
+            "taxa_aprendizado": float(self.taxa_aprendizado),
+            "W": W.copy(),
+            "b": b.copy(),
+            "W_inicial": W_inicial.copy(),
+            "b_inicial": b_inicial.copy(),
+            "n_classes": n_classes,
+        }
+
         return ResultadoTreino(
             modelo="perceptron",
             modelo_nome="Perceptron (NumPy)",
@@ -417,6 +458,9 @@ class PerceptronNumPy:
             },
             mapas_pesos=mapas_pesos,
             observacoes=observacoes,
+            fronteira_interativa=fronteira_interativa,
+            passo_manual_disponivel=True,
+            artefato_inferencia=artefato_inferencia,
         )
 
 
@@ -640,6 +684,14 @@ class MLPPyTorch:
                 f"Atenção: ocorreu instabilidade numérica na época {epoca_divergencia} (taxa de aprendizado muito elevada)."
             )
 
+        rede.eval()
+        artefato_inferencia = {
+            "modelo": "mlp",
+            "rede": rede,
+            "binario": binario,
+            "n_classes": n_classes,
+        }
+
         return ResultadoTreino(
             modelo="mlp",
             modelo_nome="MLP (PyTorch)",
@@ -669,6 +721,7 @@ class MLPPyTorch:
             resumo_normas_camadas=resumo_normas,
             mapas_pesos=mapas_pesos,
             observacoes=observacoes,
+            artefato_inferencia=artefato_inferencia,
         )
 
 
@@ -836,11 +889,29 @@ class CNNPyTorch:
         kernels_finais = conv.weight.detach().cpu().numpy()[:, 0, :, :].copy()
         bias_finais = conv.bias.detach().cpu().numpy().copy()
 
-        # Mapas de ativação em uma amostra real do conjunto de teste para interpretação
+        # Mapas de ativação em até 6 amostras reais do conjunto de teste para interpretação interativa
+        n_amostras_interativas = min(6, len(X_te))
+        amostras_teste_interativas: list[dict[str, Any]] = []
         rede.eval()
         with torch.no_grad():
-            amostra_t = X_te[:1]
-            mapas_ativ = act(conv(amostra_t)).squeeze(0).cpu().numpy()
+            amostras_t = X_te[:n_amostras_interativas]
+            mapas_lote = act(conv(amostras_t)).cpu().numpy()
+            logits_lote = rede(amostras_t)
+            probs_lote = torch.softmax(logits_lote, dim=1).cpu().numpy()
+
+            for idx_am in range(n_amostras_interativas):
+                pred_idx = int(np.argmax(probs_lote[idx_am]))
+                amostras_teste_interativas.append(
+                    {
+                        "indice": idx_am,
+                        "imagem": dados.X_teste_img[idx_am, 0].tolist(),
+                        "real": dados.nomes_classes[int(dados.y_teste[idx_am])],
+                        "prevista": dados.nomes_classes[pred_idx],
+                        "confianca": float(probs_lote[idx_am, pred_idx]),
+                        "mapas_ativacao": mapas_lote[idx_am].tolist(),
+                    }
+                )
+            mapas_ativ = mapas_lote[0]
 
         filtros_cnn = {
             "kernels_iniciais": kernels_iniciais,
@@ -851,6 +922,24 @@ class CNNPyTorch:
             "amostra_real": dados.nomes_classes[int(dados.y_teste[0])],
             "amostra_prevista": dados.nomes_classes[int(pred_te_final[0])],
             "mapas_ativacao": mapas_ativ,
+        }
+
+        filtros_interativos = {
+            "num_filtros": int(self.num_filtros),
+            "tamanho_kernel": int(self.tamanho_kernel),
+            "kernels_iniciais": kernels_iniciais.tolist(),
+            "kernels_finais": kernels_finais.tolist(),
+            "bias_iniciais": bias_iniciais.tolist(),
+            "bias_finais": bias_finais.tolist(),
+            "amostras_teste": amostras_teste_interativas,
+        }
+
+        artefato_inferencia = {
+            "modelo": "cnn",
+            "rede": rede,
+            "conv": conv,
+            "act": act,
+            "n_classes": n_classes,
         }
 
         mapas_pesos = {
@@ -905,6 +994,8 @@ class CNNPyTorch:
             mapas_pesos=mapas_pesos,
             filtros_cnn=filtros_cnn,
             observacoes=observacoes,
+            filtros_interativos=filtros_interativos,
+            artefato_inferencia=artefato_inferencia,
         )
 
 
@@ -969,3 +1060,270 @@ def executar_treinamento(dados: ConjuntoDados, config: dict[str, Any]) -> Result
         return cnn.treinar(dados)
 
     raise ErroValidacaoModelo(f"Modelo inválido: '{modelo}'.")
+
+
+def _parse_int_estrito(valor: Any, nome_campo: str) -> int:
+    """Converte inteiro rejeitando booleanos e valores não numéricos."""
+    if isinstance(valor, bool):
+        raise ErroValidacaoModelo(f"Valor inválido para '{nome_campo}': esperado um inteiro.")
+    try:
+        return int(valor)
+    except (TypeError, ValueError) as exc:
+        raise ErroValidacaoModelo(f"Valor inválido para '{nome_campo}': esperado um inteiro.") from exc
+
+
+def prever_amostra(
+    dados: ConjuntoDados,
+    resultado: ResultadoTreino,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Executa inferência ao vivo para um novo registro tabular ou amostra de teste de imagem."""
+    artefato = resultado.artefato_inferencia
+    if not artefato:
+        raise ErroValidacaoModelo("Modelo treinado indisponível para inferência. Treine novamente.")
+
+    modelo = artefato["modelo"]
+    n_classes = len(dados.nomes_classes)
+
+    if modelo == "cnn":
+        if "amostra_teste_idx" not in payload or payload["amostra_teste_idx"] is None:
+            raise ErroValidacaoModelo("Informe 'amostra_teste_idx' para realizar previsão com a CNN.")
+        idx = _parse_int_estrito(payload["amostra_teste_idx"], "amostra_teste_idx")
+        if dados.X_teste_img is None or not (0 <= idx < len(dados.X_teste_img)):
+            max_idx = (len(dados.X_teste_img) - 1) if dados.X_teste_img is not None else 0
+            raise ErroValidacaoModelo(
+                f"Índice de amostra de teste inválido ({idx}). Escolha entre 0 e {max_idx}."
+            )
+
+        rede: nn.Module = artefato["rede"]
+        conv: nn.Module = artefato["conv"]
+        act: nn.Module = artefato["act"]
+        x_t = torch.tensor(dados.X_teste_img[idx : idx + 1], dtype=torch.float32)
+
+        rede.eval()
+        with torch.no_grad():
+            logits = rede(x_t).squeeze(0)
+            probs = torch.softmax(logits, dim=0).cpu().numpy()
+            logits_np = logits.cpu().numpy()
+            mapas_ativ = act(conv(x_t)).squeeze(0).cpu().numpy()
+
+        pred_idx = int(np.argmax(probs))
+        return {
+            "classe_prevista": dados.nomes_classes[pred_idx],
+            "probabilidades": [
+                {"classe": dados.nomes_classes[c], "valor": float(probs[c])}
+                for c in range(n_classes)
+            ],
+            "z_saida": [float(v) for v in logits_np],
+            "entrada_padronizada": [float(v) for v in dados.X_teste[idx]],
+            "amostra_teste_idx": idx,
+            "amostra_real": dados.nomes_classes[int(dados.y_teste[idx])],
+            "imagem": dados.X_teste_img[idx, 0].tolist(),
+            "mapas_ativacao": mapas_ativ.tolist(),
+        }
+
+    # Perceptron ou MLP: aceita valores em escala original OU amostra_teste_idx
+    extra: dict[str, Any] = {}
+    if payload.get("amostra_teste_idx") is not None:
+        idx = _parse_int_estrito(payload["amostra_teste_idx"], "amostra_teste_idx")
+        if not (0 <= idx < len(dados.X_teste)):
+            raise ErroValidacaoModelo(
+                f"Índice de amostra de teste inválido ({idx}). Escolha entre 0 e {len(dados.X_teste) - 1}."
+            )
+        x_pad = dados.X_teste[idx : idx + 1].astype(np.float64)
+        extra["amostra_teste_idx"] = idx
+        extra["amostra_real"] = dados.nomes_classes[int(dados.y_teste[idx])]
+        if dados.X_teste_img is not None:
+            extra["imagem"] = dados.X_teste_img[idx, 0].tolist()
+    elif "valores" in payload and isinstance(payload["valores"], list):
+        valores_raw = payload["valores"]
+        esperado = len(dados.nomes_atributos)
+        if len(valores_raw) != esperado:
+            raise ErroValidacaoModelo(
+                f"Esperados {esperado} valores de entrada, mas foram recebidos {len(valores_raw)}."
+            )
+        valores_float: list[float] = []
+        for pos, val in enumerate(valores_raw):
+            if isinstance(val, bool):
+                raise ErroValidacaoModelo(f"Valor inválido no atributo '{dados.nomes_atributos[pos]}'.")
+            try:
+                num = float(str(val).strip().replace(",", ".")) if isinstance(val, str) else float(val)
+            except (TypeError, ValueError) as exc:
+                raise ErroValidacaoModelo(
+                    f"Valor inválido no atributo '{dados.nomes_atributos[pos]}': informe um número."
+                ) from exc
+            if not np.isfinite(num):
+                raise ErroValidacaoModelo(
+                    f"Valor não finito no atributo '{dados.nomes_atributos[pos]}'."
+                )
+            valores_float.append(num)
+
+        x_orig = np.asarray(valores_float, dtype=np.float64).reshape(1, -1)
+        if dados.escalonador is not None:
+            x_pad = dados.escalonador.transform(x_orig)
+        else:
+            x_pad = x_orig
+    else:
+        raise ErroValidacaoModelo(
+            "Informe 'valores' (lista numérica dos atributos) ou 'amostra_teste_idx' para realizar previsão."
+        )
+
+    if modelo == "perceptron":
+        W = artefato["W"]
+        b = artefato["b"]
+        ativacao = artefato["ativacao"]
+        z = (x_pad @ W + b)[0]
+        saidas = PerceptronNumPy._aplicar_ativacao(z, ativacao)
+
+        if n_classes == 2:
+            if ativacao == "tanh":
+                p1 = float(np.clip((saidas[0] + 1.0) / 2.0, 0.0, 1.0))
+                pred_idx = 1 if float(saidas[0]) >= 0.0 else 0
+            else:
+                p1 = float(np.clip(saidas[0], 0.0, 1.0))
+                pred_idx = 1 if p1 >= 0.5 else 0
+            probs_lista = [1.0 - p1, p1]
+        else:
+            pred_idx = int(np.argmax(saidas))
+            if ativacao == "tanh":
+                scores = np.clip((saidas + 1.0) / 2.0, 0.0, 1.0)
+            else:
+                scores = np.clip(saidas, 0.0, 1.0)
+            soma = float(np.sum(scores))
+            if soma > 0.0:
+                probs_lista = [float(s / soma) for s in scores]
+            else:
+                probs_lista = [1.0 / n_classes for _ in range(n_classes)]
+
+        return {
+            "classe_prevista": dados.nomes_classes[pred_idx],
+            "probabilidades": [
+                {"classe": dados.nomes_classes[c], "valor": probs_lista[c]}
+                for c in range(n_classes)
+            ],
+            "z_saida": [float(v) for v in z],
+            "entrada_padronizada": [float(v) for v in x_pad[0]],
+            **extra,
+        }
+
+    # MLP
+    rede = artefato["rede"]
+    binario = bool(artefato["binario"])
+    x_t = torch.tensor(x_pad, dtype=torch.float32)
+
+    rede.eval()
+    with torch.no_grad():
+        logits = rede(x_t).squeeze(0)
+        logits_np = logits.cpu().numpy().reshape(-1)
+        if binario:
+            p1 = float(torch.sigmoid(logits).item())
+            pred_idx = 1 if p1 >= 0.5 else 0
+            probs_lista = [1.0 - p1, p1]
+        else:
+            probs = torch.softmax(logits, dim=0).cpu().numpy()
+            pred_idx = int(np.argmax(probs))
+            probs_lista = [float(p) for p in probs]
+
+    return {
+        "classe_prevista": dados.nomes_classes[pred_idx],
+        "probabilidades": [
+            {"classe": dados.nomes_classes[c], "valor": probs_lista[c]}
+            for c in range(n_classes)
+        ],
+        "z_saida": [float(v) for v in logits_np],
+        "entrada_padronizada": [float(v) for v in x_pad[0]],
+        **extra,
+    }
+
+
+def calcular_passo_manual(
+    dados: ConjuntoDados,
+    resultado: ResultadoTreino,
+    amostra_idx: int = 0,
+) -> dict[str, Any]:
+    """Calcula passo a passo 1 atualização do Neurônio 1 do Perceptron a partir dos pesos iniciais (Seção 7.1)."""
+    artefato = resultado.artefato_inferencia
+    if resultado.modelo != "perceptron" or not artefato or artefato.get("modelo") != "perceptron":
+        raise ErroValidacaoModelo(
+            "O cálculo manual passo a passo (Seção 7.1) está disponível apenas para o modelo Perceptron."
+        )
+
+    idx = _parse_int_estrito(amostra_idx, "amostra_idx")
+    n_treino = int(len(dados.X_treino))
+    if not (0 <= idx < n_treino):
+        raise ErroValidacaoModelo(
+            f"Índice de amostra de treino inválido ({idx}). Escolha entre 0 e {n_treino - 1}."
+        )
+
+    ativacao: str = artefato["ativacao"]
+    taxa: float = float(artefato["taxa_aprendizado"])
+    w_ini: np.ndarray = np.asarray(artefato["W_inicial"][:, 0], dtype=np.float64)
+    bias_ini: float = float(artefato["b_inicial"][0])
+    n_classes = len(dados.nomes_classes)
+
+    x_pad = np.asarray(dados.X_treino[idx], dtype=np.float64)
+    x_orig = (
+        np.asarray(dados.X_treino_bruto[idx], dtype=np.float64)
+        if dados.X_treino_bruto is not None
+        else x_pad
+    )
+    classe_idx = int(dados.y_treino[idx])
+    classe_real = dados.nomes_classes[classe_idx]
+
+    if n_classes == 2:
+        t_bin = float(classe_idx)
+    else:
+        t_bin = 1.0 if classe_idx == 0 else 0.0
+    alvo_t = (2.0 * t_bin - 1.0) if ativacao == "tanh" else t_bin
+
+    z = float(np.dot(w_ini, x_pad) + bias_ini)
+    saida_y = float(PerceptronNumPy._aplicar_ativacao(np.array([z], dtype=np.float64), ativacao)[0])
+    erro = float(alvo_t - saida_y)
+
+    if ativacao == "degrau":
+        derivada = 1.0
+        delta = erro
+        regra_descricao = (
+            "Regra de Rosenblatt (Degrau): δ = (t − y), Δb = η · δ, Δwᵢ = η · δ · xᵢ"
+        )
+    elif ativacao == "sigmoide":
+        derivada = float(saida_y * (1.0 - saida_y))
+        delta = float(erro * derivada)
+        regra_descricao = (
+            "Regra Delta (Sigmoide): σ'(z) = y·(1 − y), δ = (t − y)·σ'(z), Δb = η · δ, Δwᵢ = η · δ · xᵢ"
+        )
+    else:  # tanh
+        derivada = float(1.0 - saida_y ** 2)
+        delta = float(erro * derivada)
+        regra_descricao = (
+            "Regra Delta (Tanh): tanh'(z) = 1 − y², δ = (t − y)·tanh'(z), Δb = η · δ, Δwᵢ = η · δ · xᵢ"
+        )
+
+    delta_bias = float(taxa * delta)
+    delta_w = [float(taxa * delta * xj) for xj in x_pad]
+    bias_novo = float(bias_ini + delta_bias)
+    w_novo = [float(wi + dwi) for wi, dwi in zip(w_ini, delta_w)]
+
+    return {
+        "amostra_idx": idx,
+        "n_treino": n_treino,
+        "classe_real": classe_real,
+        "alvo_t": float(alvo_t),
+        "ativacao": ativacao,
+        "taxa": taxa,
+        "x_original": [float(v) for v in x_orig],
+        "x_padronizado": [float(v) for v in x_pad],
+        "nomes_atributos": list(dados.nomes_atributos),
+        "bias_inicial": bias_ini,
+        "w_inicial": [float(v) for v in w_ini],
+        "z": z,
+        "saida_y": saida_y,
+        "erro": erro,
+        "derivada": derivada,
+        "delta": delta,
+        "delta_bias": delta_bias,
+        "delta_w": delta_w,
+        "bias_novo": bias_novo,
+        "w_novo": w_novo,
+        "regra_descricao": regra_descricao,
+    }

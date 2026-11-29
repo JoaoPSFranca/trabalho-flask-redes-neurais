@@ -1,26 +1,21 @@
-# Byte-compiled / Python caches
+﻿# Python
 __pycache__/
-*.py[codz]
-*$py.class
-
-# Virtual environments
-.venv/
-venv/
+*.py[cod]
+*.class
+*.so
+.Python
 env/
+venv/
+.venv/
 ENV/
 
-# Flask & local dataset cache (e.g., MNIST subset)
+# Flask / Cache
 instance/
 .webassets-cache
-
-# Test & coverage artifacts
 .pytest_cache/
-.coverage
-htmlcov/
 
-# Editors & OS
-.idea/
-.vscode/
-*.iml
+# OS / IDE
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

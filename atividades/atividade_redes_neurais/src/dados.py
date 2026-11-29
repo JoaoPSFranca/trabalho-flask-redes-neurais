@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -38,6 +38,10 @@ class ConjuntoDados:
     escala_info: str = ""
     total_amostras: int = 0
     subconjunto_info: str = ""
+    X_treino_bruto: np.ndarray | None = None
+    X_teste_bruto: np.ndarray | None = None
+    escalonador: StandardScaler | None = None
+    estatisticas_atributos: list[dict[str, Any]] = field(default_factory=list)
 
 
 BASES_EMBUTIDAS: dict[str, dict[str, Any]] = {
@@ -332,6 +336,7 @@ def carregar_e_preparar_dados(
             f"Não foi possível dividir a base em treino/teste com estratificação: {exc}"
         ) from exc
 
+    escalonador: StandardScaler | None = None
     if tipo == "tabular":
         # Padronização ajustada exclusivamente no conjunto de treino (RF5)
         escalonador = StandardScaler()
@@ -350,6 +355,22 @@ def carregar_e_preparar_dados(
         X_te_img = X_te.reshape(-1, 1, altura, largura).astype(np.float32)
         escala_info = "Pixels das imagens escalados para o intervalo [0, 1]."
 
+    # Estatísticas descritivas calculadas apenas no conjunto de treino (sem vazamento)
+    mins = np.min(X_tr_bruto, axis=0)
+    maxs = np.max(X_tr_bruto, axis=0)
+    medias = np.mean(X_tr_bruto, axis=0)
+    desvios = np.std(X_tr_bruto, axis=0)
+    estatisticas_atributos = [
+        {
+            "nome": nomes_atributos[i],
+            "min": float(mins[i]),
+            "max": float(maxs[i]),
+            "media": float(medias[i]),
+            "desvio": float(desvios[i]),
+        }
+        for i in range(len(nomes_atributos))
+    ]
+
     return ConjuntoDados(
         nome=nome,
         chave=chave_base,
@@ -367,4 +388,8 @@ def carregar_e_preparar_dados(
         escala_info=escala_info,
         total_amostras=len(y),
         subconjunto_info=subconjunto_info,
+        X_treino_bruto=X_tr_bruto,
+        X_teste_bruto=X_te_bruto,
+        escalonador=escalonador,
+        estatisticas_atributos=estatisticas_atributos,
     )
