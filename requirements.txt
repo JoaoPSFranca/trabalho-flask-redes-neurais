@@ -1,0 +1,1 @@
+-r atividades/atividade_redes_neurais/src/requirements.txt
