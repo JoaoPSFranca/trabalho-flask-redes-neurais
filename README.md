@@ -4,43 +4,41 @@ Aplicação web interativa desenvolvida em **Flask** para treinar, inspecionar e
 
 ---
 
-## 📁 Estrutura do Projeto
+## Estrutura do Projeto
 
 ```text
 trabalho-flask-redes-neurais/
 ├── README.md                                           # Guia geral do repositório
 ├── requirements.txt                                    # Atalho para as dependências em src/
-└── atividades/
-    └── atividade_redes_neurais/
-        ├── enunciado_flask_redes_neurais.pdf           # Enunciado do trabalho
-        ├── relatorio_redes_neurais.pdf                 # Relatório completo (3 a 5 páginas)
-        ├── dados/
-        │   ├── dbxv2_limpo.csv                         # Base exclusiva original (DBXV2)
-        │   └── dbxv2_limpo_numerico.csv                # Base exclusiva pronta para upload (atributos numéricos + classe)
-        └── src/
-            ├── app.py                                  # Rotas Flask (GET/POST /, /api/treinar, /api/prever, /api/passo-manual)
-            ├── modelos.py                              # Perceptron (NumPy do zero), MLP e CNN (PyTorch) com histórico por época
-            ├── dados.py                                # Bases embutidas, parser CSV e pré-processamento sem vazamento
-            ├── graficos.py                             # Gráficos Matplotlib (PNG base64) e dados interativos
-            ├── requirements.txt                        # Dependências Python do projeto
-            ├── README.md                               # Instruções locais de instalação e execução
-            ├── templates/
-            │   └── index.html                          # Interface web interativa organizada em 5 abas
-            ├── static/
-            │   ├── css/style.css                       # Estilos responsivos (tema claro/escuro)
-            │   └── js/app.js                           # Interatividade, Chart.js (com fallback Matplotlib), slider e laboratório
-            └── tests/
-                └── test_app.py                         # Suíte com 16 testes automatizados (RF1 a RF12 + APIs)
+├── enunciado_flask_redes_neurais.pdf                   # Enunciado do trabalho
+├── relatorio_redes_neurais.pdf                         # Relatório completo (3 a 5 páginas)
+├── dados/
+│   ├── dbxv2_limpo.csv                                 # Base exclusiva convertida para formato numérico (pronta para upload)
+│   └── dbxv2_limpo_numerico.csv                        # Cópia de referência da base numérica (atributos numéricos + classe)
+└── src/
+    ├── app.py                                          # Rotas Flask (GET/POST /, /api/treinar, /api/prever, /api/passo-manual)
+    ├── modelos.py                                      # Perceptron (NumPy do zero), MLP e CNN (PyTorch) com histórico por época
+    ├── dados.py                                        # Bases embutidas, parser CSV e pré-processamento sem vazamento
+    ├── graficos.py                                     # Gráficos Matplotlib (PNG base64) e dados interativos
+    ├── requirements.txt                                # Dependências Python do projeto
+    ├── README.md                                       # Instruções locais de instalação e execução
+    ├── templates/
+    │   └── index.html                                  # Interface web interativa organizada em 5 abas
+    ├── static/
+    │   ├── css/style.css                               # Estilos responsivos (tema claro/escuro)
+    │   └── js/app.js                                   # Interatividade, Chart.js (com fallback Matplotlib), slider e laboratório
+    └── tests/
+        └── test_app.py                                 # Suíte com 16 testes automatizados (RF1 a RF12 + APIs)
 ```
 
 ---
 
-## ⚙️ Instalação e Execução (Máquina Limpa)
+## Instalação e Execução (Máquina Limpa)
 
 1. Acesse a pasta do código-fonte:
 
 ```bash
-cd atividades/atividade_redes_neurais/src
+cd src
 ```
 
 2. (Opcional, recomendado) Crie e ative um ambiente virtual Python:
@@ -69,7 +67,7 @@ python app.py
 
 ---
 
-## 🧭 Interface em 5 Abas
+## Interface em 5 Abas
 
 1. **Configurar**: escolha do modelo (`Perceptron`, `MLP`, `CNN`), base de dados (embutidas ou upload de CSV), função de ativação, hiperparâmetros, semente aleatória e diagrama SVG ao vivo da arquitetura.
 2. **Resultados**: KPIs (acurácia de treino/teste, perda final, tempo), curvas interativas de perda e acurácia por época (com alternância para Matplotlib), e matriz de confusão do teste.
@@ -79,7 +77,7 @@ python app.py
 
 ---
 
-## 🧠 Modelos e Ativações Suportados
+## Modelos e Ativações Suportados
 
 | Modelo | Implementação | Ativações Permitidas | Observações |
 | :--- | :--- | :--- | :--- |
@@ -89,13 +87,13 @@ python app.py
 
 ---
 
-## 📊 Bases de Dados e Base Exclusiva (DBXV2)
+## Bases de Dados e Base Exclusiva (DBXV2)
 
 - **Iris**: 150 amostras, 4 atributos tabulares, 3 classes.
 - **Câncer de mama (`Breast Cancer`)**: 569 amostras, 30 atributos tabulares, 2 classes.
 - **Dígitos 8×8 (`load_digits`)**: 1.797 imagens 8×8 em escala de cinza, 10 classes (compatível com CNN, MLP e Perceptron).
 - **MNIST 28×28 (opcional)**: subconjunto estratificado de 1.500 imagens baixado sob demanda.
-- **Base CSV exclusiva (`dados/dbxv2_limpo_numerico.csv`)**: derivada diretamente de `dbxv2_limpo.csv` (3.000 patrulheiros, 11 atributos numéricos após remoção do ID e codificação One-Hot de `raca`, última coluna = `mentor_atual` com 34 classes). A troca de base ou modelo não exige reiniciar o servidor.
+- **Base CSV exclusiva (`dados/dbxv2_limpo.csv` / `dados/dbxv2_limpo_numerico.csv`)**: base DBXV2 já convertida para formato numérico pronto para upload (3.000 patrulheiros, 11 atributos numéricos após remoção do ID e codificação One-Hot de `raca`, última coluna = `mentor_atual` com 34 classes). A troca de base ou modelo não exige reiniciar o servidor.
 
 ### Prevenção de Vazamento de Dados (RF5)
 
@@ -104,9 +102,9 @@ python app.py
 
 ---
 
-## 🧪 Como Executar os Testes Automatizados
+## Como Executar os Testes Automatizados
 
-Na pasta `atividades/atividade_redes_neurais/src/`:
+Na pasta `src/`:
 
 ```bash
 python -m unittest discover -s tests -v

@@ -112,7 +112,6 @@
 
   const dom = {
     btnTema: $("btn-tema"),
-    temaIcone: $("tema-icone"),
     temaRotulo: $("tema-rotulo"),
     headerStatusTexto: $("header-status-texto"),
     dotResultados: $("dot-resultados"),
@@ -325,7 +324,6 @@
   // ========================================================================
   function sincronizarBotaoTema() {
     const dark = isDark();
-    if (dom.temaIcone) dom.temaIcone.textContent = dark ? "☀️" : "🌙";
     if (dom.temaRotulo) dom.temaRotulo.textContent = dark ? "Claro" : "Escuro";
   }
 
@@ -761,13 +759,13 @@
       clearInterval(state.epTimer);
       state.epTimer = null;
       const b = $("btn-ep-play");
-      if (b) b.textContent = "▶ Play";
+      if (b) b.textContent = "Play";
     }
     if (state.frTimer) {
       clearInterval(state.frTimer);
       state.frTimer = null;
       const b = $("btn-fr-play");
-      if (b) b.textContent = "▶ Animar";
+      if (b) b.textContent = "Animar";
     }
   }
 
@@ -2366,18 +2364,18 @@
       if (state.epTimer) {
         clearInterval(state.epTimer);
         state.epTimer = null;
-        btn.textContent = "▶ Play";
+        btn.textContent = "Play";
         return;
       }
       const slider = $("slider-epoca-pesos");
       if (Number(slider.value) >= Number(slider.max)) slider.value = "0";
-      btn.textContent = "⏸ Pausar";
+      btn.textContent = "Pausar";
       state.epTimer = setInterval(() => {
         const cur = Number(slider.value);
         if (cur >= Number(slider.max)) {
           clearInterval(state.epTimer);
           state.epTimer = null;
-          btn.textContent = "▶ Play";
+          btn.textContent = "Play";
         } else {
           renderizarBarrasEpoca(cur + 1);
         }
@@ -2410,18 +2408,18 @@
       if (state.frTimer) {
         clearInterval(state.frTimer);
         state.frTimer = null;
-        btn.textContent = "▶ Animar";
+        btn.textContent = "Animar";
         return;
       }
       const slider = $("slider-fronteira");
       if (Number(slider.value) >= Number(slider.max)) slider.value = "0";
-      btn.textContent = "⏸ Pausar";
+      btn.textContent = "Pausar";
       state.frTimer = setInterval(() => {
         const cur = Number(slider.value);
         if (cur >= Number(slider.max)) {
           clearInterval(state.frTimer);
           state.frTimer = null;
-          btn.textContent = "▶ Animar";
+          btn.textContent = "Animar";
         } else {
           desenharFronteiraCanvas(cur + 1);
         }

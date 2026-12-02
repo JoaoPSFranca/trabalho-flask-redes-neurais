@@ -4,7 +4,7 @@ Código-fonte da aplicação web em **Flask** para treinamento e análise intern
 
 ---
 
-## 📁 Arquivos em `src/`
+## Arquivos em `src/`
 
 ```text
 src/
@@ -24,9 +24,9 @@ src/
 
 ---
 
-## ⚙️ Instalação e Execução
+## Instalação e Execução
 
-A partir desta pasta (`atividades/atividade_redes_neurais/src`):
+A partir desta pasta (`src`):
 
 ```bash
 python -m venv .venv
@@ -39,11 +39,11 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Acesse `http://127.0.0.1:5000` no navegador. Para testar a base exclusiva, faça upload do arquivo `../dados/dbxv2_limpo_numerico.csv` diretamente na aba **Configurar**.
+Acesse `http://127.0.0.1:5000` no navegador. Para testar a base exclusiva, faça upload do arquivo `../dados/dbxv2_limpo.csv` (ou `../dados/dbxv2_limpo_numerico.csv`) diretamente na aba **Configurar**.
 
 ---
 
-## 🧪 Testes Automatizados
+## Testes Automatizados
 
 ```bash
 python -m unittest discover -s tests -v
